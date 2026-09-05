@@ -1,0 +1,28 @@
+# Boot artifacts: re-fetch with --download-kernel / --download-toybox
+Image
+Image.gz
+toybox-aarch64
+toybox-arm64
+toybox
+
+# Disk images and their sidecars: build with --bootstrap-disk, examples, or qemu-img
+*.qcow2
+*.qcow2.json
+sandbox.qcow2.json
+*.img
+*.raw
+
+# VM homes and working state (default ~/.qemu-vm, or --home DIR)
+tmp/
+share/
+.qemu-vm/
+
+# Local tool config (may contain installed plugins)
+.opencode/
+.claude/
+.config/
+
+# OS / editor noise
+.DS_Store
+__pycache__/
+*.pyc
