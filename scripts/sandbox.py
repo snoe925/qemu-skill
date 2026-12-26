@@ -3208,6 +3208,244 @@ def bootstrap_disk(disk_path, memory, timeout, output_dir=Path("./tmp")):
 
 
 # ---------------------------------------------------------------------------
+# Guided steps (--guide). Documentation as a tool call for small models:
+# each step is a goal, one concrete RUN command (absolute paths, nothing to
+# substitute), what to EXPECT, failure branches, and the NEXT call. Printing
+# a step boots nothing; it is pure text.
+# ---------------------------------------------------------------------------
+
+
+def guide_steps(home, script, examples_dir):
+    """The --guide step texts, keyed by step id."""
+    H = home
+    S = script
+    E = examples_dir
+    D = H / "share" / "dl" / "bootcamp.qcow2"
+    T = H / "share" / "tmp"
+    return {
+        "index": f"""qemu-vm guide -- step-by-step workflows for small models.
+
+Ask for one step at a time:
+    python3 {S} --guide <step-id>
+
+Steps:
+  start        choose the path: quick C compile, or full bootable disk
+  preflight    check the host environment (once per machine)
+  fetch        host downloads the Alpine packages the guest installs offline
+  gcc-quick    compile and run hello world C in the sandbox (no disk)
+  disk-create  create the empty bootable disk image
+  disk-build   put the shell, the base layout and an init on the disk
+  disk-verify  boot the disk once; verify that / and /tmp are on it
+  disk-gcc     install the C compiler into the disk
+  disk-hello   boot the disk and compile hello world with its own gcc
+  done         what you have now and how to reuse it
+  troubleshoot triage a failed run
+
+Rules that apply to every step:
+  1. Run exactly the RUN command shown. Do not edit, shorten or improvise it.
+  2. Check EXPECT before moving on. Never report output you did not see.
+  3. On any failure, call --guide troubleshoot before retrying.
+""",
+        "start": f"""GOAL: pick the workflow.
+
+CHOICE A -- the user only wants to compile and run C in the sandbox.
+  No disk involved. Path: preflight -> fetch -> gcc-quick.
+
+CHOICE B -- the user wants a bootable qemu disk that contains the shell,
+  the C compiler, and / and /tmp, with a hello world compiled while booted
+  from that disk. Path: preflight -> fetch -> disk-create -> disk-build ->
+  disk-verify -> disk-gcc -> disk-hello.
+
+Doing A first as a sanity check is allowed and cheap (~1 boot + one fetch).
+Do not run B's steps before preflight and fetch have succeeded.
+
+NEXT: python3 {S} --guide preflight
+""",
+        "preflight": f"""GOAL: confirm QEMU, kernel and toybox are ready on this host. Once per machine.
+
+RUN:
+    python3 {S} --preflight
+
+EXPECT: a JSON report with a kernel path, a toybox path and QEMU info
+("ok": false only when QEMU itself is missing).
+
+IF QEMU is missing or "ok": false ->
+    install qemu with aarch64 support (macOS: brew install qemu;
+    Debian/Ubuntu: apt install qemu-system-arm), then rerun this step.
+IF the kernel or toybox path is missing ->
+    python3 {S} --download-kernel
+    python3 {S} --download-toybox
+    then rerun this step.
+
+NEXT: python3 {S} --guide fetch
+""",
+        "fetch": f"""GOAL: the host downloads the Alpine packages the guest installs offline.
+Cached: reruns are cheap. Total ~70 MB, first time only.
+
+RUN:
+    python3 {S} --fetch-apk e2fsprogs alpine-baselayout busybox gcc musl-dev
+
+EXPECT: one JSON object where "fetch_apk" has "ok": true and "missing": [].
+
+IF "ok": false or "errors" is non-empty ->
+    read the errors. If it looks like a stale index, retry once with
+    --refresh-index added to the same command. Do not retry more than once.
+
+CHOICE A next: python3 {S} --guide gcc-quick
+CHOICE B next: python3 {S} --guide disk-create
+""",
+        "gcc-quick": f"""GOAL: compile and run hello world C in the task ramdisk (no disk).
+
+RUN:
+    python3 {S} --run-script {E}/13-compile-c.sh --timeout 300 --memory 512
+
+EXPECT: exit_code 0 and stdout containing "20! = 2432902008176640000".
+
+DONE with choice A.
+IF exit_code is -1, or anything else goes wrong ->
+    python3 {S} --guide troubleshoot
+For choice B ->
+    python3 {S} --guide disk-create
+""",
+        "disk-create": f"""GOAL: an empty 512 MB qcow2 image at {D}.
+
+RUN:
+    qemu-img create -f qcow2 {D} 512M
+
+EXPECT: "Formatting '<path>', fmt=qcow2 size=536870912".
+
+IF the file already exists ->
+    reuse it only when a previous disk-build succeeded. Otherwise delete
+    it first (rm the .qcow2 and its .json sidecar) and run this step again.
+
+NEXT: python3 {S} --guide disk-build
+""",
+        "disk-build": f"""GOAL: a whole-disk ext4 filesystem with a busybox shell, the Alpine base
+layout, /tmp as a real directory on the disk (both / and /tmp live in the
+image), and a /sbin/init that can run one script per boot.
+
+RUN:
+    python3 {S} --run-script {E}/15-bootcamp-disk.sh --attach {D} --timeout 300
+
+EXPECT: exit_code 0 and stdout ending with "bootcamp disk ready"; the
+sidecar {D}.json now exists on the host.
+
+IF exit_code 2 and "no /dev/vda" -> the --attach path was wrong; rerun with
+    the path shown above, exactly as printed.
+IF exit_code 1 with apk errors -> the fetch step did not complete; go back
+    to --guide fetch, then rerun this step.
+
+NEXT: python3 {S} --guide disk-verify
+""",
+        "disk-verify": f"""GOAL: first boot from the disk. Proves the shell works and that / and /tmp
+live on the qemu disk (ext4 on /dev/vda), not in a ramdisk.
+
+RULE: the disk boots the ONE .sh in {T}. Clean out old scripts first.
+
+RUN:
+    rm -f {T}/*.sh
+    cp {E}/16-bootcamp-verify.sh {T}/
+    python3 {S} --disk {D}
+
+EXPECT: the terminal console ends with "BOOTCAMP VERIFY OK", and the host
+file {T}/bootcamp-result.txt contains "root:" and "ext4" on the same line.
+
+IF "onerun: expected exactly one script in /mnt/share/tmp" ->
+    list {T}; remove extra .sh files so exactly one remains; rerun.
+IF a kernel panic, "root-mount:" error, or no output at all ->
+    check that {D}.json exists and contains "root": "/dev/vda";
+    if it is missing or wrong, redo --guide disk-build.
+
+NEXT: python3 {S} --guide disk-gcc
+""",
+        "disk-gcc": f"""GOAL: install gcc and musl-dev INTO the disk, so the disk has its own
+C compiler. This unpacks ~70 MB of packages into the image; it can take a
+minute.
+
+RUN:
+    python3 {S} --run-script {E}/17-bootcamp-gcc.sh --attach {D} --timeout 600
+
+EXPECT: exit_code 0 and stdout "gcc installed in the bootcamp disk".
+
+IF exit_code 1 and the apk log mentions missing package files -> rerun
+    --guide fetch, then this step.
+IF exit_code 2 "no /dev/vda" -> the --attach path was wrong; see disk-build.
+
+NEXT: python3 {S} --guide disk-hello
+""",
+        "disk-hello": f"""GOAL: boot the disk and compile hello world with the compiler that lives
+on the disk. /tmp/hello and /tmp/hello.c end up on the disk itself.
+
+RUN:
+    rm -f {T}/*.sh
+    cp {E}/18-bootcamp-hello.sh {T}/
+    python3 {S} --disk {D} --memory 512
+
+EXPECT: the terminal console ends with "BOOTCAMP HELLO OK", and
+{T}/bootcamp-result.txt contains "hello from the bootcamp disk" plus the
+/tmp/hello binary listing.
+
+DONE with choice B.
+IF stdout or the result file says "BUILD FAILED" -> disk-gcc did not
+    complete; redo --guide disk-gcc, then this step.
+IF anything else -> --guide troubleshoot.
+
+NEXT: python3 {S} --guide done
+""",
+        "done": f"""WHAT YOU HAVE: {D} -- a bootable qemu disk: ext4 root with a busybox
+shell, gcc and musl-dev installed, and / and /tmp living on the disk.
+
+Reuse it:
+  - run one script on it:
+        rm -f {T}/*.sh
+        cp YOUR-SCRIPT.sh {T}/
+        python3 {S} --disk {D}
+  - interactive shell on the serial console (Ctrl-] powers off):
+        python3 {S} --disk {D} --shell
+  - snapshot before risky work:
+        python3 {S} --disk {D} --snapshot NAME
+  - more packages into the disk: copy the pattern of
+    {E}/17-bootcamp-gcc.sh (a --attach run, then
+    SBX_ROOT=/mnt/disk sbx-apk add PKG...), or rerun --guide disk-gcc
+    with more packages.
+""",
+        "troubleshoot": f"""Read this once, then fix and rerun ONLY the failed step.
+
+1. exit_code == -1 -> the harness failed, not the task. stderr ends with
+   "sandbox: <reason>; see <path>/console.log". Read that console.log (its
+   last 40 lines are printed to stderr as well). Common causes: --timeout
+   too small (raise it once, do not loop); kernel or toybox missing (run
+   --download-kernel / --download-toybox on the host).
+2. exit_code 127, "not found" in the guest -> a package was never fetched.
+   Rerun --guide fetch.
+3. "onerun: expected exactly one script in /mnt/share/tmp" -> the disk
+   boots the single .sh in {T}. Keep exactly one there.
+4. Disk boot panics at switch_root or "bad init" -> the sidecar {D}.json
+   is missing or wrong; redo --guide disk-build.
+5. Console output looks garbled or truncated -> the console is the guest's
+   serial line; steps 16 and 18 also copy their results to
+   {T}/bootcamp-result.txt -- read that file on the host instead.
+6. "no /dev/vda" in a --run-script run -> you forgot --attach, or the image
+   path does not exist. The image is never created for you: use
+   --guide disk-create.
+""",
+    }
+
+
+def run_guide(topic, home):
+    """Print one --guide step (or the list). Returns a process exit code."""
+    script = Path(__file__).resolve()
+    examples_dir = script.parent.parent / "examples"
+    steps = guide_steps(home, script, examples_dir)
+    if topic not in steps:
+        print(f"unknown guide step: {topic}\n")
+        print(steps["index"])
+        return 2
+    print(steps[topic])
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # CLI.
 # ---------------------------------------------------------------------------
 
@@ -3437,6 +3675,19 @@ the current directory. No external dependencies required.
     )
 
     parser.add_argument(
+        "--guide",
+        nargs="?",
+        const="index",
+        metavar="STEP",
+        help=(
+            "Print one step of the guided workflow for small models "
+            "(start, preflight, fetch, gcc-quick, disk-create, disk-build, "
+            "disk-verify, disk-gcc, disk-hello, done, troubleshoot). "
+            "Without STEP: print the step list. Boots nothing."
+        ),
+    )
+
+    parser.add_argument(
         "--no-9p",
         dest="no_9p",
         action="store_true",
@@ -3483,12 +3734,16 @@ the current directory. No external dependencies required.
         args.ramdisk_shell,
         args.oneshot is not None,
         args.shell,
+        args.guide is not None,
     ]
     if sum(bool(m) for m in modes) > 1:
         parser.error(
             "--run-script, --preflight, --install, --bootstrap-disk, "
-            "--ramdisk-shell, --oneshot, and --shell are mutually exclusive"
+            "--ramdisk-shell, --oneshot, --shell, and --guide are mutually exclusive"
         )
+
+    if args.guide is not None:
+        return run_guide(args.guide, home)
 
     if args.download_kernel and (
         args.install or args.bootstrap_disk or args.shell or args.ramdisk_shell

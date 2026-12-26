@@ -8,8 +8,9 @@ consumes it offline.
 
 This repo **is** the `qemu-vm` agent skill (for OpenCode, Claude Code, and
 anything else that reads Agent Skills): `SKILL.md` at the top level,
-`scripts/` with the implementation, `examples/` with 14 verified task
-scripts, `docs/` with the full documentation.
+`scripts/` with the implementation, `examples/` with task scripts (15-18
+are the bootcamp-disk series behind `--guide`), `docs/` with the full
+documentation.
 
 > Naming note: "sandbox" here means an isolated playground, not a security
 > boundary. The guest is unprivileged-user-code isolation via QEMU, not a
@@ -92,8 +93,9 @@ The guest has no network; `./share` (of the VM home) is the courier.
 
 ```
 SKILL.md            the qemu-vm skill (what agents load)
-scripts/sandbox.py  the whole implementation (stdlib only, ~3700 lines)
-examples/           14 runnable task scripts, each header documents prep/run/expect
+scripts/sandbox.py  the whole implementation (stdlib only); --guide prints
+                    one workflow step at a time for small models
+examples/           runnable task scripts, each header documents prep/run/expect
 docs/               full documentation (architecture, CLI, fetch workflow, guest env, troubleshooting)
 ```
 
@@ -113,6 +115,10 @@ docs/               full documentation (architecture, CLI, fetch workflow, guest
 | `12-fetch-and-verify.sh` | host fetches a URL, guest verifies/processes |
 | `13-compile-c.sh` | compile and run C with gcc |
 | `14-debug-a-failure.sh` | telling task, harness and tool failures apart |
+| `15-bootcamp-disk.sh` | build the bootcamp disk: shell + baselayout + /tmp on the disk |
+| `16-bootcamp-verify.sh` | first boot of the disk; / and /tmp verified on it |
+| `17-bootcamp-gcc.sh` | install gcc + musl-dev into the disk |
+| `18-bootcamp-hello.sh` | compile hello world while booted from the disk |
 
 Run one from the repo root, e.g.:
 

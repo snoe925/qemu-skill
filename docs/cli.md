@@ -84,6 +84,24 @@ Example output of `--fetch-apk python3`:
 Task runs never trigger these implicitly. A missing piece yields
 `exit_code -1` with a `sandbox: ... (run --download-...)` hint.
 
+## Guided steps (--guide)
+
+Documentation as a tool call for small models: each call prints one step and
+boots nothing. Every step states its GOAL, one concrete RUN command (paths
+already resolved against the VM home and the skill directory), what to
+EXPECT, the IF/THEN branches for failures, and a NEXT line naming the
+following call. The steps are also plain text in `sandbox.py`
+(`guide_steps`), so they can never drift further than one file.
+
+| Flag | Meaning |
+|---|---|
+| `--guide [STEP]` | No STEP: print the step list. A STEP id (`start`, `preflight`, `fetch`, `gcc-quick`, `disk-create`, `disk-build`, `disk-verify`, `disk-gcc`, `disk-hello`, `done`, `troubleshoot`): print that step. Exit 0; unknown step prints the list and exits 2. Mutually exclusive with every other mode. |
+
+The `disk-*` steps walk through `examples/15`-`18`: an empty qcow2, a
+whole-disk ext4 with busybox shell + `/tmp` on the disk + a one-run init, a
+first boot that verifies `/` and `/tmp`, gcc unpacked into the image, and a
+hello-world compile booted from the disk.
+
 ## Interactive and disk modes
 
 These use the original serial-console relay: the whole console (boot log

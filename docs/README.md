@@ -15,7 +15,9 @@ Python wheels, kernel modules and arbitrary files.
 
 Related: the agent skill in `SKILL.md` at the repo root is the
 condensed, example-driven version of these docs meant for a model to load;
-its `examples/` directory holds 14 verified task scripts.
+its `examples/` directory holds the task scripts (15-18 are the
+bootcamp-disk series driven step by step by `sandbox.py --guide`, the
+documentation-as-a-tool-call mode for small models).
 
 ## Path conventions
 

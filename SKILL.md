@@ -1,6 +1,6 @@
 ---
 name: qemu-vm
-description: Run shell scripts, programs and builds inside an isolated QEMU aarch64 Linux VM via scripts/sandbox.py (no network in the guest, one boot per run, host fetches packages/files into the VM home directory for it). Use when the user asks to run, test, build or execute something in the QEMU sandbox / VM / guest / Alpine / toybox, mentions sandbox.py, wants isolated aarch64 or Linux execution from macOS, or wants to install Alpine packages (apk), Python/uv, gcc, or build disk images. Keywords qemu vm, qemu-vm, sandbox.py, --run-script, -c, --fetch-apk, sbx-apk, ramdisk, attach disk.
+description: Run shell scripts, programs and builds inside an isolated QEMU aarch64 Linux VM via scripts/sandbox.py (no network in the guest, one boot per run, host fetches packages/files into the VM home directory for it). Use when the user asks to run, test, build or execute something in the QEMU sandbox / VM / guest / Alpine / toybox, mentions sandbox.py, wants isolated aarch64 or Linux execution from macOS, or wants to install Alpine packages (apk), Python/uv, gcc, or build disk images, or wants step-by-step guidance for the bootable-disk + C compiler workflow (--guide, bootcamp disk). Keywords qemu vm, qemu-vm, sandbox.py, --run-script, -c, --fetch-apk, sbx-apk, ramdisk, attach disk, --guide, bootcamp.
 ---
 
 # QEMU VM (pedantic runs)
@@ -113,7 +113,7 @@ correct POSIX shell; its exit status propagates.
 - `-v` dumps the full console log to stderr. `--dry-run` prints the QEMU
   command without booting.
 
-## Examples (full runnable versions in `examples/`; each file header has prep/run/expect)
+## Examples (full runnable versions in `examples/`; each file header has prep/run/expect; 15-18 are the bootcamp-disk series behind `--guide`)
 
 ### 1. Inspect the guest (`examples/01-hello-system.sh`, `--no-9p`)
 ```sh
@@ -284,6 +284,25 @@ exit 4
 on the host with `--fetch-apk python3`, then `sbx-apk add python3`).
 `python3 scripts/sandbox.py -c "echo partial; sleep 60" --no-9p --timeout 5` shows (b):
 `exit_code: -1`, `stdout: "partial\n"`, console tail on stderr.
+
+## Guided mode for small models (--guide)
+
+For a small model, do not load this whole file: ask the script for one step
+at a time. `--guide` prints a single step -- its GOAL, one concrete RUN
+command (absolute paths, nothing to substitute), what to EXPECT, the
+IF/THEN branches for failures, and a NEXT line naming the following call.
+It boots nothing.
+
+```
+python3 scripts/sandbox.py --guide             # the step list
+python3 scripts/sandbox.py --guide start       # the choice: quick C compile, or full disk
+python3 scripts/sandbox.py --guide disk-build  # one step, one command
+```
+
+The `disk-*` steps build and exercise a bootable qemu disk (busybox shell
+on the disk, gcc installed into the disk, `/` and `/tmp` on the disk, hello
+world compiled while booted from it) via `examples/15`-`18`. The whole
+workflow can be driven from `--guide` calls alone.
 
 ## Setup (only when missing -- say what you are doing)
 
