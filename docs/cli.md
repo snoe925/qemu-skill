@@ -95,12 +95,15 @@ following call. The steps are also plain text in `sandbox.py`
 
 | Flag | Meaning |
 |---|---|
-| `--guide [STEP]` | No STEP: print the step list. A STEP id (`start`, `preflight`, `fetch`, `gcc-quick`, `disk-create`, `disk-build`, `disk-verify`, `disk-gcc`, `disk-hello`, `done`, `troubleshoot`): print that step. Exit 0; unknown step prints the list and exits 2. Mutually exclusive with every other mode. |
+| `--guide [STEP]` | No STEP: print the step list. A STEP id (`start`, `preflight`, `fetch`, `gcc-quick`, `disk-create`, `disk-build`, `disk-verify`, `disk-gcc`, `disk-hello`, `done`, `troubleshoot`): print that step. Exit 0; unknown step prints the list and exits 2. Mutually exclusive with every other mode, including `--fetch*` and the download flags. Printed commands include `--home`. |
 
-The `disk-*` steps walk through `examples/15`-`18`: an empty qcow2, a
-whole-disk ext4 with busybox shell + `/tmp` on the disk + a one-run init, a
-first boot that verifies `/` and `/tmp`, gcc unpacked into the image, and a
-hello-world compile booted from the disk.
+The `disk-*` steps walk through `examples/15`-`18`: mkdir of `share/dl`
+then an empty qcow2, a whole-disk ext4 with busybox shell + `/tmp` on the
+disk + a one-run init, a first boot that verifies `/` and `/tmp` share the
+disk filesystem, gcc unpacked into the image, and a hello-world compile
+booted from the disk. Every printed `sandbox.py` command includes `--home`
+for the active VM home. Choice A (`gcc-quick`) runs example 13 (20!
+factorial).
 
 ## Interactive and disk modes
 
@@ -123,6 +126,10 @@ Ctrl-] detaches and powers the guest off.
 ## Mutual exclusion
 
 `--run-script`, `-c`, `--preflight`, `--install`, `--bootstrap-disk`,
-`--ramdisk-shell`, `--shell` are mutually exclusive. `--json`, `--verbose`,
-`--attach`, `--no-9p` are only valid with `-c`/`--run-script`. `--snapshot`
-is rejected with ramdisk modes.
+`--ramdisk-shell`, `--shell`, and `--guide` are mutually exclusive.
+`--guide` also rejects `--fetch`, `--fetch-apk`, `--fetch-pypi`,
+`--fetch-modules`, `--download-kernel`, `--download-toybox`, `--attach`,
+`--json`, `--verbose`, `--no-9p`, `--dry-run`, and `--snapshot` (it
+prints a step and would otherwise skip those modes). `--json`,
+`--verbose`, `--attach`, `--no-9p` are only valid with `-c`/`--run-script`.
+`--snapshot` is rejected with ramdisk modes.

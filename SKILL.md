@@ -289,9 +289,9 @@ on the host with `--fetch-apk python3`, then `sbx-apk add python3`).
 
 For a small model, do not load this whole file: ask the script for one step
 at a time. `--guide` prints a single step -- its GOAL, one concrete RUN
-command (absolute paths, nothing to substitute), what to EXPECT, the
-IF/THEN branches for failures, and a NEXT line naming the following call.
-It boots nothing.
+command (absolute paths, nothing to substitute, and `--home` for the
+active VM home), what to EXPECT, the IF/THEN branches for failures, and a
+NEXT line naming the following call. It boots nothing.
 
 ```
 python3 scripts/sandbox.py --guide             # the step list

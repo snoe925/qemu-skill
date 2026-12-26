@@ -4,6 +4,7 @@
 #    /tmp both live in the image), and a /sbin/init that runs one script
 #    per boot (the disk one-run contract). Driven by --guide disk-build.
 # prep:   python3 scripts/sandbox.py --fetch-apk e2fsprogs alpine-baselayout busybox
+#         mkdir -p share/dl
 #         qemu-img create -f qcow2 share/dl/bootcamp.qcow2 512M
 # run:    python3 scripts/sandbox.py --run-script examples/15-bootcamp-disk.sh --attach share/dl/bootcamp.qcow2 --timeout 300
 # expect: exit_code 0, "bootcamp disk ready"; sidecar share/dl/bootcamp.qcow2.json exists.
@@ -34,8 +35,12 @@ for candidate in /mnt/share/tmp/*.sh; do
     count=$((count + 1))
 done
 if [ "$count" -eq 1 ] && [ -f "$script" ]; then
+    # 9p mapped-xattr often drops the execute bit, so copy onto the disk
+    # and chmod before running (same pattern as the ramdisk one-run init).
+    cp "$script" /tmp/.onerun-script
+    chmod 755 /tmp/.onerun-script
     status=0
-    "$script" </dev/null || status=$?
+    /tmp/.onerun-script </dev/null || status=$?
     sync
     poweroff -f
     exit "$status"

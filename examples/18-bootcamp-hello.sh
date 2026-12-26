@@ -21,10 +21,16 @@ if [ "$rc" -eq 0 ]; then
     rc=$?
     listing=$(ls -la /tmp/hello | sed 's/  */ /g')
     echo "build: ok | run: $(cat /tmp/hello-out.txt) | $listing"
+    if [ "$rc" -eq 0 ]; then
+        echo "BOOTCAMP HELLO OK"
+    else
+        echo "BOOTCAMP HELLO FAILED"
+    fi
 else
     echo "BUILD FAILED:" >&2
     cat /tmp/hello-build.log >&2
     cp /tmp/hello-build.log /tmp/build.log 2>/dev/null
+    echo "BOOTCAMP HELLO FAILED"
 fi
 {
     if [ "$rc" -eq 0 ]; then
