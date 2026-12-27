@@ -19,7 +19,7 @@ log file.
 ## Components
 
 ```
-host                                   guest (QEMU -M virt, aarch64, HVF)
+host                                   guest (QEMU -M virt, aarch64; HVF, KVM, or TCG)
 ─────────────────────────────────      ──────────────────────────────────────────
 tmp/runs/<id>/
   initramfs.cpio.gz  ───────────────►  toybox rootfs, /init, /task, /bin/sbx-*
@@ -180,14 +180,24 @@ A run costs ~600 KB (mostly the initramfs); 10 are kept.
 
 ## Performance
 
-- `-c "echo hi" --no-9p`: ~1.1 s wall (QEMU start, boot, run, poweroff).
-- With the 9p share: ~1.3 s.
+- `-c "echo hi" --no-9p`: ~1.1 s wall with HVF or KVM (QEMU start, boot,
+  run, poweroff). TCG is slower.
+- With the 9p share: ~1.3 s with hardware acceleration.
 - First `sbx-apk add python3` (18 packages, 72 MB unpacked onto 9p): ~15 s;
   later runs skip it (apk sees them installed).
 - `gcc musl-dev` install: ~30 s once; compiling a small file afterwards: ~2 s.
 
-HVF acceleration is used on Apple Silicon (`-accel hvf -cpu host`); TCG with
-`cortex-a57` elsewhere.
+Acceleration is chosen automatically:
+
+- Apple Silicon: HVF (`-accel hvf -cpu host`) on the default `virt` machine.
+- ARM64 Linux, when `/dev/kvm` is readable and writable by the current
+  user: KVM (`-accel kvm -cpu host`) with `-M virt,gic-version=host` so
+  the guest GIC matches the host (GICv3 on machines such as NVIDIA DGX
+  Spark).
+- Otherwise: TCG software emulation with `-cpu cortex-a57`.
+
+`--preflight` reports the choice in `"accel"` (`hvf`, `kvm`, or `tcg`)
+and the QEMU flags in `"accel_args"`.
 
 ## The interactive hook ("Part II")
 

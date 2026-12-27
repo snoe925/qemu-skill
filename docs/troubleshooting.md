@@ -42,7 +42,12 @@ QEMU exited but the control channel has no `exit=` line.
   indicate a QEMU without `virtio-serial-pci` or a kernel without
   `CONFIG_VIRTIO_CONSOLE`.
 - QEMU failed to start at all (`qemu.log` has the reason: bad image path,
-  HVF unavailable, port already in use).
+  HVF or KVM unavailable, port already in use). `--preflight` shows the
+  accelerator that will be used (`hvf`, `kvm`, or `tcg`). On ARM64 Linux
+  the sandbox selects KVM only when `/dev/kvm` is readable and writable;
+  otherwise it falls back to TCG. If KVM is selected but QEMU still
+  fails, check that the user can open `/dev/kvm` (often membership in
+  the `kvm` group) and read `qemu.log`.
 
 ### `sandbox: kernel not found` / `toybox not found` / `guest modules unavailable`
 

@@ -18,9 +18,12 @@ documentation.
 
 ## Requirements
 
-- **Host:** macOS on Apple Silicon (HVF acceleration) or Linux on ARM;
-  Python 3 (standard library only — no pip packages); QEMU with
-  `qemu-system-aarch64`; `qemu-img` for the disk examples.
+- **Host:** macOS on Apple Silicon (HVF acceleration) or Linux on ARM64
+  (KVM when `/dev/kvm` is readable and writable by the current user,
+  otherwise TCG software emulation); Python 3 (standard library only —
+  no pip packages); QEMU with `qemu-system-aarch64`; `qemu-img` for the
+  disk examples. `--preflight` reports the chosen accelerator in
+  `"accel"` (`hvf`, `kvm`, or `tcg`).
 - **Guest needs nothing** — kernel, toybox and modules are fetched by
   `--download-kernel` / `--download-toybox` into the VM home.
 - About 1 GB free for a fully-loaded VM home (Python + gcc caches); the

@@ -32,7 +32,7 @@ always an absolute path.
 ## Thirty-second tour
 
 ```sh
-python3 scripts/sandbox.py --preflight                 # environment report (JSON)
+python3 scripts/sandbox.py --preflight                 # environment report (JSON), including accel
 python3 scripts/sandbox.py -c "uname -a"               # boot, run, print, exit -- ~1 s
 python3 scripts/sandbox.py --run-script task.sh        # same, JSON result for tooling
 

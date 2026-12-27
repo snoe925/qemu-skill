@@ -76,7 +76,7 @@ Example output of `--fetch-apk python3`:
 
 | Flag | Meaning |
 |---|---|
-| `--preflight` | JSON report: QEMU path/version, kernel, toybox, disk, cached modules. `ok` is false only if QEMU itself is missing. |
+| `--preflight` | JSON report: QEMU path/version, kernel, toybox, disk, cached modules, and the accelerator (`accel`: `hvf`, `kvm`, or `tcg`; `accel_args`: the QEMU flags). `ok` is false only if QEMU itself is missing. |
 | `--download-kernel` | Fetch the Alpine `linux-virt` apk (~40 MB) into `./tmp`, unwrap the zboot image to `./Image`, extract the 9p/ext4/virtio modules to `./tmp/9p-modules/`. Never overwrites. |
 | `--kernel-apk URL` | Override the apk URL for `--download-kernel`. |
 | `--download-toybox` | Fetch the prebuilt static aarch64 toybox to `./toybox-aarch64`. Never overwrites. |
