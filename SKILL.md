@@ -1,6 +1,6 @@
 ---
 name: qemu-vm
-description: Run shell scripts, programs and builds inside an isolated QEMU aarch64 Linux VM via scripts/sandbox.py (no network in the guest, one boot per run, host fetches packages/files into the VM home directory for it). Use when the user asks to run, test, build or execute something in the QEMU sandbox / VM / guest / Alpine / toybox, mentions sandbox.py, wants isolated aarch64 or Linux execution from macOS, or wants to install Alpine packages (apk), Python/uv, gcc, or build disk images, or wants step-by-step guidance for the bootable-disk + C compiler workflow (--guide, bootcamp disk). Keywords qemu vm, qemu-vm, sandbox.py, --run-script, -c, --fetch-apk, sbx-apk, ramdisk, attach disk, --guide, bootcamp.
+description: Run shell scripts, programs and builds inside an isolated QEMU aarch64 Linux VM via scripts/sandbox.py (no network in the guest, one boot per run, host fetches packages/files into the VM home directory for it). Use when the user asks to run, test, build or execute something in the QEMU sandbox / VM / guest / Alpine / toybox, mentions sandbox.py, wants isolated aarch64 or Linux execution from macOS or ARM64 Linux, or wants to install Alpine packages (apk), Python/uv, gcc, or build disk images, or wants step-by-step guidance for the bootable-disk + C compiler workflow (--guide, bootcamp disk). Keywords qemu vm, qemu-vm, sandbox.py, --run-script, -c, --fetch-apk, sbx-apk, ramdisk, attach disk, --guide, bootcamp, KVM, HVF.
 ---
 
 # QEMU VM (pedantic runs)
@@ -27,7 +27,9 @@ Run it from anywhere -- all state (VM home) defaults to `~/.qemu-vm`:
 - The task's host-visible cwd is `<home>/share/tmp`.
 - `console_log` in the JSON is an absolute path -- no need to track the home.
 - The VM home is created on first run; `--preflight` is the check that the
-  environment (QEMU, kernel, toybox) is ready.
+  environment (QEMU, kernel, toybox) is ready. Its `"accel"` field is the
+  accelerator the next boot will use: `hvf` on Apple Silicon, `kvm` on
+  ARM64 Linux when `/dev/kvm` is readable and writable, otherwise `tcg`.
 
 ## The one workflow
 
@@ -44,7 +46,8 @@ Quick one-liners: `python3 <skill-dir>/scripts/sandbox.py -c "uname -a"` prints 
 and mirrors the exit code (add `--json` for the dict, `--no-9p` when the
 share is not needed: fastest boot).
 
-Boots take ~1 s; installs of big packages 10-30 s the first time (then cached).
+Boots take ~1 s with HVF or KVM; TCG software emulation is slower.
+Installs of big packages take 10-30 s the first time (then cached).
 
 ## What is in the guest
 
@@ -307,6 +310,8 @@ workflow can be driven from `--guide` calls alone.
 ## Setup (only when missing -- say what you are doing)
 
 - `python3 scripts/sandbox.py --preflight` -- JSON environment report; run once per session.
+  `"accel"` is `hvf`, `kvm`, or `tcg`. ARM64 Linux uses KVM automatically
+  when `/dev/kvm` is readable and writable by the current user.
 - `python3 scripts/sandbox.py --download-kernel` -- Alpine linux-virt apk (~40 MB) -> `<home>/Image` + modules.
 - `python3 scripts/sandbox.py --download-toybox` -- static toybox -> `<home>/toybox-aarch64`.
 - Task runs never download anything themselves; a missing piece gives

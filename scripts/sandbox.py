@@ -2181,13 +2181,64 @@ def create_snapshot(disk_path, snapshot_name):
 # ---------------------------------------------------------------------------
 
 
+# Host architectures that can run the aarch64 guest with a hardware
+# accelerator. Darwin reports "arm64"; Linux reports "aarch64".
+ARM64_HOST_MACHINES = ("arm64", "aarch64")
+KVM_DEVICE = "/dev/kvm"
+
+
+def host_is_arm64(machine=None):
+    """True when the host CPU is AArch64 (Apple Silicon or ARM64 Linux)."""
+    if machine is None:
+        machine = platform.machine()
+    return machine.lower() in ARM64_HOST_MACHINES
+
+
+def kvm_device_usable(path=KVM_DEVICE):
+    """True when ``path`` exists and the current user can read and write it.
+
+    KVM needs both: QEMU opens ``/dev/kvm`` read-write. A missing device,
+    or one the user cannot access, means the sandbox should stay on TCG.
+    """
+    return os.access(path, os.R_OK) and os.access(path, os.W_OK)
+
+
 def detect_accel():
-    """HVF on Apple Silicon, TCG elsewhere."""
-    machine = platform.machine().lower()
+    """Pick QEMU accelerator flags for this host.
+
+    Apple Silicon keeps HVF (``-accel hvf -cpu host``). ARM64 Linux uses
+    KVM when ``/dev/kvm`` is readable and writable by the current user
+    (``-accel kvm -cpu host``). Every other host, and ARM64 Linux without
+    usable KVM, falls back to TCG with ``-cpu cortex-a57``.
+    """
     system = platform.system().lower()
-    if system == "darwin" and machine in ("arm64", "aarch64"):
-        return ["-accel", "hvf", "-cpu", "host"]
+    if host_is_arm64():
+        if system == "darwin":
+            return ["-accel", "hvf", "-cpu", "host"]
+        if system == "linux" and kvm_device_usable():
+            return ["-accel", "kvm", "-cpu", "host"]
     return ["-cpu", "cortex-a57"]
+
+
+def accel_name(accel_args=None):
+    """Short accelerator name: ``hvf``, ``kvm``, or ``tcg``."""
+    if accel_args is None:
+        accel_args = detect_accel()
+    if "-accel" in accel_args:
+        return accel_args[accel_args.index("-accel") + 1]
+    return "tcg"
+
+
+def qemu_machine_type(accel_args=None):
+    """``virt`` machine string for the chosen accelerator.
+
+    KVM on ARM64 needs the host GIC. DGX Spark / GB10 is GICv3-only, and
+    ``gic-version=host`` asks QEMU to match whatever the host provides.
+    HVF and TCG keep the historical ``virt`` default (GICv2).
+    """
+    if accel_name(accel_args) == "kvm":
+        return "virt,gic-version=host"
+    return "virt"
 
 
 def build_qemu_command(
@@ -2229,11 +2280,12 @@ def build_qemu_command(
     Switching a channel's chardev from ``file`` to ``socket`` is all that is
     needed host-side to make that channel interactive later on.
     """
+    accel_args = detect_accel()
     cmd = [
         SANDBOX_QEMU_BINARY,
         "-M",
-        "virt",
-        *detect_accel(),
+        qemu_machine_type(accel_args),
+        *accel_args,
         "-m",
         memory,
     ]
@@ -2712,6 +2764,8 @@ def check_sandbox_preflight(
             "disk_metadata": object or None,
             "toybox": str or None,
             "modules": [str, ...],
+            "accel": "hvf" | "kvm" | "tcg",
+            "accel_args": [str, ...],
         }
 
     Missing kernel/toybox are not fatal when the auto-downloads can fetch
@@ -2747,6 +2801,7 @@ def check_sandbox_preflight(
     toybox = find_toybox_binary()
     disk = Path(disk_path) if Path(disk_path).is_file() else None
     metadata = load_disk_metadata(disk_path) if disk else None
+    accel_args = detect_accel()
 
     return {
         "ok": not errors,
@@ -2762,6 +2817,8 @@ def check_sandbox_preflight(
         )
         if MODULE_CACHE_DIR.is_dir()
         else [],
+        "accel": accel_name(accel_args),
+        "accel_args": accel_args,
     }
 
 
@@ -3277,8 +3334,8 @@ RUN:
 
 EXPECT: a JSON report whose "kernel" and "toybox" fields are filenames
 (typically "Image" and "toybox-aarch64") or null when missing, plus
-"qemu_path" / "qemu_version" for QEMU. "ok": false only when QEMU itself
-is missing.
+"qemu_path" / "qemu_version" for QEMU and "accel" (`hvf`, `kvm`, or
+`tcg`). "ok": false only when QEMU itself is missing.
 
 IF QEMU is missing or "ok": false ->
     install qemu with aarch64 support (macOS: brew install qemu;
